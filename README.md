@@ -4,12 +4,14 @@ local Players=game:GetService('Players')
 local UIS=game:GetService('UserInputService')
 local player=Players.LocalPlayer
 local pg=player:WaitForChild('PlayerGui')
-local old=pg:FindFirstChild('OriginalVisualsHD')
-if old then old:Destroy() end
+for _,name in ipairs({'OriginalVisualsHD','OriginalVisualsExact','OriginalVisualsInteractive','OriginalVisuals'}) do
+ local old=pg:FindFirstChild(name);if old then old:Destroy() end
+end
 local function C(hex) return Color3.fromRGB(tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16)) end
 local function new(class,p,props)
  local obj=Instance.new(class)
  for k,v in pairs(props or {}) do obj[k]=v end
+ if obj:IsA('GuiBase2d') then pcall(function() obj.AutoLocalize=false end) end
  obj.Parent=p;return obj
 end
 local function rect(p,x,y,w,h,color,z)
@@ -23,16 +25,16 @@ local root=rect(gui,0,0,500,360,'131313',1);root.Name='Window'
 local scaling=new('UIScale',root,{Scale=1})
 local content=rect(root,0,0,500,360,'131313',2);content.BackgroundTransparency=1
 local themes={
- {w=494,h=359,bg='131313',text='b9b9b9',muted='747474',accent='abbce3',font=Enum.Font.Arial,sz=11,tab=1,zoom=1.5},
- {w=921,h=841,bg='0b0b0b',text='c1c1c1',muted='878787',accent='be96c9',font=Enum.Font.Arial,sz=23,tab=1,zoom=.84},
- {w=1125,h=905,bg='191919',text='a8a8a8',muted='777777',accent='efb9f5',font=Enum.Font.Gotham,sz=17,tab=1,zoom=.8}
+ {w=494,h=359,bg='131313',text='b9b9b9',muted='747474',accent='abbce3',font=Enum.Font.Arial,sz=11,tab=1,zoom=1},
+ {w=921,h=841,bg='0b0b0b',text='c1c1c1',muted='878787',accent='be96c9',font=Enum.Font.Arial,sz=23,tab=1,zoom=.56},
+ {w=1125,h=905,bg='191919',text='a8a8a8',muted='777777',accent='efb9f5',font=Enum.Font.Gotham,sz=17,tab=1,zoom=.52}
 }
 local states={{},{},{}}
 local current=1; local T=themes[1];local state=states[1]
 local action=nil;local popup=nil;local connections={};local initialized=false
 local function connect(signal,fn) local c=signal:Connect(fn);table.insert(connections,c);return c end
 local function text(p,x,y,w,h,s,size,col,align,z)
- return new('TextLabel',p,{Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),BackgroundTransparency=1,Text=tostring(s),TextSize=size or T.sz,Font=T.font,TextColor3=C(col or T.text),TextXAlignment=align or Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Center,TextTruncate=Enum.TextTruncate.AtEnd,BorderSizePixel=0,ZIndex=z or 3})
+ return new('TextLabel',p,{Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),BackgroundTransparency=1,AutoLocalize=false,Text=tostring(s),TextSize=size or T.sz,Font=T.font,TextColor3=C(col or T.text),TextXAlignment=align or Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Center,TextTruncate=Enum.TextTruncate.AtEnd,BorderSizePixel=0,ZIndex=z or 3})
 end
 local function hit(p,x,y,w,h,fn,z)
  local b=new('TextButton',p,{Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),BackgroundTransparency=1,Text='',AutoButtonColor=false,ZIndex=z or 5})
@@ -77,7 +79,7 @@ local function dropdown(p,x,y,w,h,key,options,style)
  local field=rect(p,x,y,w,h,style=='s' and '252525' or '141414',4)
  if style=='s' then round(field,3);stroke(field,'373737',1) elseif style=='b' then stroke(field,'000000',2) else line(field,0,h-1,w,1,T.accent,5) end
  local lbl=text(field,style=='s' and 5 or 12,0,w-27,h,read(key,options[1]),style=='s' and 11 or (style=='b' and 22 or 17),'c3c3c3',nil,5)
- if style~='s' then text(field,w-30,0,24,h,'▾',style=='b' and 20 or 15,'b3b3b3',Enum.TextXAlignment.Center,5) end
+ if style~='s' then local a=rect(field,w-29,h/2-1,8,2,'b3b3b3',5);a.Rotation=45;local b=rect(field,w-24,h/2-1,8,2,'b3b3b3',5);b.Rotation=-45 end
  hit(field,0,0,w,h,function()
   if popup then popup:Destroy();popup=nil;return end
   local pos=(field.AbsolutePosition-root.AbsolutePosition)/scaling.Scale
@@ -109,11 +111,9 @@ local function tab(p,x,y,w,h,label,i,style)
 end
 local function strafe(p)
  round(root,7);stroke(root,'343434',1)
- -- Rabbit mark redrawn with simple vector shapes, not a bitmap.
- local logo=rect(p,17,14,17,10,T.accent,4);round(logo,5)
- local ear=rect(p,26,6,4,13,T.accent,4);round(ear,2);ear.Rotation=-30
- local ear2=rect(p,21,7,4,12,T.accent,4);round(ear2,2);ear2.Rotation=-43
- local head=rect(p,26,13,10,8,T.accent,4);round(head,4)
+ -- Rabbit silhouette sampled from the supplied original, using native pixel geometry.
+ local rabbit={{23,9,3,0.125},{27,9,1,0.125},{28,9,1,0.250},{29,9,1,0.375},{30,9,1,0.125},{23,10,1,0.250},{24,10,2,0.625},{26,10,1,0.500},{27,10,1,0.375},{28,10,1,0.625},{29,10,1,0.750},{30,10,1,0.625},{31,10,1,0.125},{23,11,1,0.125},{24,11,1,0.625},{25,11,2,1.000},{27,11,1,0.875},{28,11,1,0.750},{29,11,2,1.000},{31,11,1,0.625},{32,11,1,0.125},{24,12,1,0.500},{25,12,1,0.875},{26,12,5,1.000},{31,12,1,0.875},{32,12,1,0.375},{24,13,1,0.250},{25,13,1,0.625},{26,13,6,1.000},{32,13,1,0.625},{33,13,1,0.125},{25,14,1,0.250},{26,14,1,0.750},{27,14,5,1.000},{32,14,1,0.625},{33,14,1,0.125},{26,15,1,0.250},{27,15,1,0.500},{28,15,1,0.875},{29,15,3,1.000},{32,15,1,0.875},{33,15,1,0.500},{34,15,1,0.125},{27,16,1,0.125},{28,16,1,0.375},{29,16,1,0.750},{30,16,3,1.000},{33,16,1,0.875},{34,16,1,0.625},{35,16,1,0.250},{23,17,5,0.125},{28,17,1,0.250},{29,17,1,0.750},{30,17,5,1.000},{35,17,1,0.750},{36,17,1,0.250},{21,18,1,0.125},{22,18,1,0.375},{23,18,1,0.625},{24,18,4,0.750},{28,18,1,0.875},{29,18,7,1.000},{36,18,1,0.625},{37,18,1,0.125},{20,19,1,0.250},{21,19,1,0.625},{22,19,1,0.875},{23,19,13,1.000},{36,19,1,0.750},{37,19,1,0.250},{19,20,1,0.250},{20,20,1,0.625},{21,20,15,1.000},{36,20,1,0.875},{37,20,1,0.375},{18,21,1,0.125},{19,21,1,0.625},{20,21,14,1.000},{34,21,1,0.875},{35,21,1,0.750},{36,21,1,0.500},{37,21,1,0.125},{18,22,1,0.250},{19,22,1,0.750},{20,22,6,1.000},{26,22,2,0.875},{28,22,5,1.000},{33,22,1,0.750},{34,22,1,0.375},{35,22,1,0.125},{18,23,1,0.250},{19,23,1,0.750},{20,23,12,1.000},{32,23,1,0.625},{33,23,1,0.250},{17,24,1,0.125},{18,24,1,0.625},{19,24,1,0.875},{20,24,6,1.000},{26,24,3,0.875},{29,24,3,1.000},{32,24,1,0.625},{33,24,1,0.125},{17,25,1,0.250},{18,25,1,0.750},{19,25,7,1.000},{26,25,1,0.875},{27,25,1,0.750},{28,25,2,0.625},{30,25,3,0.875},{33,25,1,0.500},{34,25,1,0.125},{18,26,1,0.250},{19,26,1,0.500},{20,26,1,0.625},{21,26,6,0.750},{27,26,1,0.625},{28,26,1,0.375},{29,26,1,0.125},{30,26,1,0.250},{31,26,1,0.500},{32,26,2,0.625},{34,26,1,0.250},{21,27,7,0.125}}
+ for _,r in ipairs(rabbit) do local f=rect(p,r[1],r[2],r[3],1,T.accent,4);f.BackgroundTransparency=1-r[4] end
  text(p,43,7,133,22,'strafe.one',12,'abbce3')
  for i,v in ipairs({'aimbot','visual','misc','skins','settings'}) do tab(p,189+(i-1)*59,3,55,28,v,i,'s') end
  if T.tab~=1 then return end
@@ -140,21 +140,42 @@ local function weaponIcon(p,x,y,i,col)
  if i==1 then r(5,5,28,5);r(5,8,7,13,18);r(9,9,9,3)
  else local long=(i==3 or i==4 or i==6);r(5,10,28,6);r(33,11,long and 34 or 18,3);r(0,12,12,5,-10);r(17,16,6,9,15);if i~=6 then r(28,15,7,12,-20) end;if i==3 or i==4 then r(17,5,23,3);r(21,8,3,3);r(34,8,3,3) end end
 end
+local function tune(p,x,y)
+ for j=0,2 do rect(p,x,y+j*5,14,1,'828282',5);rect(p,x+3+j*3,y-2+j*5,2,5,'828282',5) end
+end
 local function kamidere(p)
  round(root,16);text(p,950,0,163,33,'KAMIDERE',16,'616161',Enum.TextXAlignment.Right)
  local right=rect(p,207,33,918,872,'121212',2);round(right,15)
  local names={'Combat','Players','World','Misc','Grief','Skins','ConVars','Scripts','Style','Configs'}
- local icons={'⏻','◉','▲','☷','♟','◈','↗','‹›','☑','▤'}
- for i,v in ipairs(names) do local y=60+(i-1)*48.6;text(p,25,y,30,53,icons[i],21,'999999',Enum.TextXAlignment.Center,4);tab(p,69,y,127,53,v,i,'k') end
+ local function mark(i,y)
+  local x=38;local cy=y+26;local c='999999'
+  local function r(dx,dy,w,h,rot) local f=rect(p,x+dx,cy+dy,w,h,c,4);f.Rotation=rot or 0;return f end
+  local function dot(dx,dy,d) local f=r(dx,dy,d,d);round(f,d/2);return f end
+  if i==1 then local f=dot(-9,-9,18);f.BackgroundTransparency=1;stroke(f,c,2);r(-1,-11,2,10);local gap=rect(p,x-3,cy-11,6,5,'191919',5);local l=rect(p,x-1,cy-11,2,10,c,6)
+  elseif i==2 then local f=dot(-10,-6,20);f.Size=UDim2.fromOffset(20,12);local q=rect(p,x-6,cy-3,12,6,'191919',5);round(q,4);local a=rect(p,x-2,cy-2,4,4,c,6);round(a,2)
+  elseif i==3 then r(-8,1,12,5,-45);r(0,0,10,5,45);r(-9,4,18,2)
+  elseif i==4 then for j=0,2 do r(-9,-7+j*6,18,1);r(-5+j*4,-9+j*6,3,5) end
+  elseif i==5 then dot(-9,-8,6);dot(2,-8,6);local a=r(-10,0,9,7);round(a,3);local b=r(1,0,9,7);round(b,3)
+  elseif i==6 then local a=dot(-9,-9,18);local b=rect(p,x+3,cy+1,7,8,'191919',5);round(b,3);for _,pt in ipairs({{-5,-4},{0,-6},{4,-3},{-6,1}}) do local d=rect(p,x+pt[1],cy+pt[2],3,3,'191919',5);round(d,2) end
+  elseif i==7 then r(-4,-7,9,2);r(-1,-6,3,12,20);r(-6,5,9,2)
+  elseif i==8 then r(-9,-3,8,2,-45);r(-9,3,8,2,45);r(2,-3,8,2,45);r(2,3,8,2,-45)
+  elseif i==9 then r(-8,-8,16,16);local a=rect(p,x-5,cy,6,2,'191919',5);a.Rotation=45;local b=rect(p,x-1,cy-1,10,2,'191919',5);b.Rotation=-48
+  else r(-7,-9,14,18);for j=0,2 do rect(p,x-4,cy-3+j*4,8,1,'191919',5) end end
+ end
+ for i,v in ipairs(names) do local y=60+(i-1)*48.6;mark(i,y);tab(p,69,y,127,53,v,i,'k') end
  local weapon=read('kw',1)
- if T.tab~=1 then return end
+ if T.tab~=1 then
+  if T.tab==2 then local a=panel(p,231,99,420,174);check(a,17,8,385,'ESP','preview_esp',false,'k');check(a,17,61,385,'Chams','preview_chams',false,'k')
+  elseif T.tab==4 then local a=panel(p,231,99,420,174);check(a,17,8,385,'Bunny hop','preview_bhop',false,'k');check(a,17,61,385,'Auto strafe','preview_strafe',false,'k') end
+  return
+ end
  for i=1,8 do local x=234+(i-1)*110;local col=weapon==i and 'efc3f1' or '969696';if i==1 then text(p,x,43,100,49,'All',17,col,Enum.TextXAlignment.Center,5) else weaponIcon(p,x+22,54,i-1,col) end;hit(p,x,40,100,55,function() state.kw=i;render() end,8) end
  local aim=panel(p,231,99,420,543);local function ck(q,y,label,key) check(q,17,y,385,label,key,false,'k') end
  local function sl(q,y,label,key,lo,hi,init,fmt) slider(q,17,y,385,label,key,lo,hi,init,fmt,'k') end
- ck(aim,8,'Aimbot','ka');text(aim,350,8,28,53,'☷',17,'828282');ck(aim,61,'Friendly fire','kf');ck(aim,114,'Visible only','kv');sl(aim,167,'Wall min damage','kwd',1,100,1,f0);ck(aim,220,'Smoke check','ks');ck(aim,273,'Flash check','kflash');sl(aim,326,'Kill delay','kd',0,2,0,sec);text(aim,17,379,202,53,'Bones',17);dropdown(aim,231,386,171,34,'kb',{'none','head','chest','body'},'k');sl(aim,432,'Fov','kfv',0,180,0,f2);sl(aim,485,'Speed','ksp',0,1,1,function(v) return v>.99 and 'instant' or f2(v) end)
- local silent=panel(p,231,665,420,174);ck(silent,8,'Silent','ksi');sl(silent,61,'Backtrack','kback',0,200,0,function(v) return f0(v)..' ms' end);ck(silent,114,'Extended backtrack','kext');text(silent,350,114,28,53,'☷',17,'828282')
+ ck(aim,8,'Aimbot','ka');tune(aim,356,27);ck(aim,61,'Friendly fire','kf');ck(aim,114,'Visible only','kv');sl(aim,167,'Wall min damage','kwd',1,100,1,f0);ck(aim,220,'Smoke check','ks');ck(aim,273,'Flash check','kflash');sl(aim,326,'Kill delay','kd',0,2,0,sec);text(aim,17,379,202,53,'Bones',17);dropdown(aim,231,386,171,34,'kb',{'none','head','chest','body'},'k');sl(aim,432,'Fov','kfv',0,180,0,f2);sl(aim,485,'Speed','ksp',0,1,1,function(v) return v>.99 and 'instant' or f2(v) end)
+ local silent=panel(p,231,665,420,174);ck(silent,8,'Silent','ksi');sl(silent,61,'Backtrack','kback',0,200,0,function(v) return f0(v)..' ms' end);ck(silent,114,'Extended backtrack','kext');tune(silent,356,133)
  local recoil=panel(p,678,99,420,174);ck(recoil,8,'Recoil control','kr');sl(recoil,61,'X','krx',0,2,2,one);sl(recoil,114,'Y','kry',0,2,2,one)
- local trig=panel(p,678,296,420,595);ck(trig,8,'Triggerbot','kt');text(trig,350,8,28,53,'☷',17,'828282');ck(trig,61,'Force aimbot','kforce');ck(trig,114,'Friendly fire','ktf');ck(trig,167,'Visible only','ktv');sl(trig,220,'Min damage','ktmin',0,100,0,f0);sl(trig,273,'Wall min damage','ktwall',0,100,0,f0);ck(trig,326,'Smoke check','kts');ck(trig,379,'Flash check','ktflash');sl(trig,432,'Shoot delay','ktshoot',0,2,0,sec);sl(trig,485,'Kill delay','ktkill',0,2,0,sec);text(trig,17,538,205,53,'Hitboxes',17);dropdown(trig,231,544,171,34,'kth',{'none','head','chest','body'},'k')
+ local trig=panel(p,678,296,420,595);ck(trig,8,'Triggerbot','kt');tune(trig,356,27);ck(trig,61,'Force aimbot','kforce');ck(trig,114,'Friendly fire','ktf');ck(trig,167,'Visible only','ktv');sl(trig,220,'Min damage','ktmin',0,100,0,f0);sl(trig,273,'Wall min damage','ktwall',0,100,0,f0);ck(trig,326,'Smoke check','kts');ck(trig,379,'Flash check','ktflash');sl(trig,432,'Shoot delay','ktshoot',0,2,0,sec);sl(trig,485,'Kill delay','ktkill',0,2,0,sec);text(trig,17,538,205,53,'Hitboxes',17);dropdown(trig,231,544,171,34,'kth',{'none','head','chest','body'},'k')
 end
 local function maxZoom() local v=gui.AbsoluteSize;return math.max(.1,math.min((v.X-12)/T.w,(v.Y-12)/T.h)) end
 local function clampPos(x,y) local v=gui.AbsoluteSize;local s=scaling.Scale;return math.clamp(x,0,math.max(0,v.X-T.w*s)),math.clamp(y,0,math.max(0,v.Y-T.h*s)) end
@@ -202,5 +223,5 @@ connect(UIS.InputBegan,function(i,processed)
 end)
 connect(gui:GetPropertyChangedSignal('AbsoluteSize'),function() if initialized then resize(T.zoom) end end)
 gui.Destroying:Connect(function() for _,c in ipairs(connections) do c:Disconnect() end end)
-if gui.AbsoluteSize.X<=12 or gui.AbsoluteSize.Y<=12 then task.wait() end
+while gui.AbsoluteSize.X<=12 or gui.AbsoluteSize.Y<=12 do task.wait() end
 show(1);initialized=true
